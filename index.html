@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#133A2B">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Entry">
+<title>Quick Entry</title>
+<style>
+  :root {
+    --bg:#F3F6F4; --card:#FFFFFF; --ink:#17261F; --muted:#66766E; --line:#DDE5E0;
+    --accent:#1F8A5B; --accent-d:#176B47; --danger:#BE3A2D; --inc:#1F8A5B; --exp:#C4582F; --field:#FFFFFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0E1914; --card:#16251D; --ink:#E8F1EC; --muted:#93A89D; --line:#243A2F;
+            --accent:#2FA874; --accent-d:#27916B; --danger:#E26A5C; --inc:#43C08A; --exp:#EE8B63; --field:#0F1D16; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { padding:0 0 calc(24px + env(safe-area-inset-bottom)); min-height:100vh; }
+  header { background:#133A2B; color:#fff; padding:calc(14px + env(safe-area-inset-top)) 18px 16px; }
+  header { position:relative; }
+  #gear { position:absolute; right:8px; top:calc(8px + env(safe-area-inset-top)); background:transparent; border:0; color:#fff; font-size:24px; min-width:48px; min-height:48px; cursor:pointer; }
+  textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--field); color:var(--ink); font:inherit; font-size:16px; resize:vertical; }
+  .sheet.tall { max-height:92vh; overflow:auto; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.2px; }
+  header p { margin:2px 0 0; font-size:13px; color:#9FD8BC; }
+  main { max-width:520px; margin:0 auto; padding:14px 14px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input,select,button { font:inherit; }
+  input,select { width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:12px;
+    background:var(--field); color:var(--ink); font-size:16px; }
+  input:focus,select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .amt { position:relative; }
+  .amt span { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:22px; pointer-events:none; }
+  .amt input { font-size:28px; font-weight:700; padding-left:calc(18px + 1ch * var(--symlen,1)); min-height:62px; }
+  .seg { display:flex; background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
+  .seg button { flex:1; border:0; background:transparent; color:var(--muted); min-height:44px; border-radius:10px; font-weight:600; cursor:pointer; }
+  .seg button.on.exp { background:var(--exp); color:#fff; }
+  .seg button.on.inc { background:var(--inc); color:#fff; }
+  .primary { width:100%; margin-top:16px; min-height:52px; border:0; border-radius:14px; background:var(--accent); color:#fff;
+    font-weight:700; font-size:17px; cursor:pointer; }
+  .primary:active { background:var(--accent-d); }
+  .primary:disabled { opacity:.5; }
+  .ghost { min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:12px; background:transparent; color:var(--ink); cursor:pointer; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  #msg { min-height:22px; margin:10px 0 0; font-size:14px; color:var(--accent); text-align:center; }
+  #msg.err { color:var(--danger); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; align-items:center; gap:10px; padding:11px 0; border-top:1px solid var(--line); }
+  li:first-child { border-top:0; }
+  li .main { flex:1; min-width:0; }
+  li .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  li .s { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  li .v { font-weight:700; font-variant-numeric:tabular-nums; }
+  li .v.exp { color:var(--exp); } li .v.inc { color:var(--inc); }
+  li button { border:0; background:transparent; color:var(--muted); font-size:20px; min-width:40px; min-height:40px; cursor:pointer; }
+  .empty { color:var(--muted); text-align:center; padding:14px 0 4px; }
+  .totals { display:flex; justify-content:space-between; font-size:14px; color:var(--muted); margin-top:8px; }
+  .totals b { color:var(--ink); }
+  .note { font-size:12.5px; color:var(--muted); margin:6px 2px 0; text-align:center; }
+  .tip { display:flex; gap:8px; align-items:flex-start; background:#FFF4D6; color:#5A4300; border-radius:12px; padding:10px 12px; font-size:13.5px; margin-bottom:12px; }
+  .tip span { flex:1; } .tip button { border:0; background:transparent; color:inherit; font-size:18px; min-width:32px; min-height:32px; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:flex-end; justify-content:center; z-index:10; }
+  .overlay.show { display:flex; }
+  .sheet { background:var(--card); width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:20px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin:0 0 6px; font-size:18px; }
+  .sheet p { margin:0 0 6px; font-size:14px; color:var(--muted); }
+  .warn { background:#FFF4D6; color:#5A4300; border-radius:10px; padding:9px 12px; font-size:13.5px; margin:8px 0; }
+  .chk { display:flex; align-items:center; gap:8px; margin-top:8px; color:var(--muted); font-size:14px; }
+  .chk input { width:20px; min-height:20px; }
+  .sheet .stack > * { margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quick entry</h1>
+  <p>Saved on this phone until you send it to your PC</p>
+  <button type="button" id="gear" aria-label="Categories and settings">⚙</button>
+</header>
+<main>
+  <div class="tip" id="tip" hidden><span id="tipText"></span><button type="button" id="tipX" aria-label="Dismiss">✕</button></div>
+  <section class="card" aria-label="New entry">
+    <div class="seg" role="group" aria-label="Type">
+      <button type="button" id="tExp" class="on exp">Expense</button>
+      <button type="button" id="tInc" class="inc">Income</button>
+    </div>
+
+    <label for="amt">Amount</label>
+    <div class="amt"><span id="sym">$</span><input id="amt" inputmode="decimal" autocomplete="off" placeholder="0.00" enterkeyhint="next"></div>
+
+    <div id="catWrap">
+      <label for="cat">Category</label>
+      <select id="cat"></select>
+    </div>
+    <div id="srcWrap" hidden>
+      <label for="src">Income from</label>
+      <input id="src" list="srcList" maxlength="60" autocomplete="off" placeholder="e.g. salary, sales">
+      <datalist id="srcList"></datalist>
+    </div>
+
+    <label for="note">Note (optional)</label>
+    <input id="note" maxlength="120" autocomplete="off" placeholder="e.g. fuel at the station">
+
+    <label for="date">Date</label>
+    <input id="date" type="date">
+
+    <button class="primary" id="save" type="button">Save entry</button>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-label="Waiting to send">
+    <h2>Waiting to send (<span id="count">0</span>)</h2>
+    <ul id="list"></ul>
+    <div class="totals"><span>Expenses <b id="tE">0.00</b></span><span>Income <b id="tI">0.00</b></span></div>
+    <button class="primary" id="send" type="button">Send to PC</button>
+  </section>
+  <p class="note">Private: this page works offline and never sends data anywhere by itself.<br>
+    Entries are kept in this browser on this phone until you clear them after sending.<br>
+    <span id="offlineState"></span></p>
+</main>
+
+<div class="overlay" id="ovPass">
+  <div class="sheet">
+    <h3>Protect the file</h3>
+    <p>Choose a passcode. You'll type the same one on your PC when you import. Anyone without it can't read the file.</p>
+    <input id="pass" type="password" autocomplete="off" placeholder="Passcode (at least 4 characters)">
+    <label class="chk"><input type="checkbox" id="showPass"> Show passcode</label>
+    <div id="passWarn" class="warn" hidden>This browser can't encrypt files here, so the file will NOT be protected. Only send it through a channel you trust.</div>
+    <p id="passErr" style="color:var(--danger)"></p>
+    <div class="row stack"><button class="ghost" id="passCancel" type="button">Cancel</button>
+    <button class="primary" id="passGo" type="button" style="margin-top:0">Create file</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovSet">
+  <div class="sheet tall">
+    <h3>Categories &amp; settings</h3>
+    <p>Load them from the PC app's setup link, or edit them here. They stay on this phone.</p>
+    <label for="setLink">Paste setup link (optional)</label>
+    <input id="setLink" autocomplete="off" placeholder="https://…#c=…">
+    <label for="setSym">Currency symbol</label>
+    <input id="setSym" maxlength="6" autocomplete="off">
+    <label for="setCats">Expense categories (one per line)</label>
+    <textarea id="setCats" rows="7"></textarea>
+    <label for="setSrc">Income sources (one per line, optional)</label>
+    <textarea id="setSrc" rows="3"></textarea>
+    <p id="setErr" style="color:var(--danger)"></p>
+    <div class="row stack"><button class="ghost" id="setCancel" type="button">Cancel</button>
+    <button class="primary" id="setSave" type="button" style="margin-top:0">Save</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovDone">
+  <div class="sheet">
+    <h3>File ready</h3>
+    <p id="doneInfo"></p>
+    <div class="stack">
+      <button class="primary" id="doShare" type="button" hidden>Share…</button>
+      <button class="ghost" id="doDownload" type="button" style="width:100%">Save to this phone</button>
+      <button class="ghost" id="doClear" type="button" style="width:100%">I've sent it – clear entries here</button>
+      <button class="ghost" id="doClose" type="button" style="width:100%">Close (keep entries)</button>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="pbconfig">__PB_CONFIG__</script>
+<script>
+const PAGE_VERSION = '1.4';
+function b64urlDecode(t) {
+  t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '=';
+  const bin = atob(t), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function cleanCfg(o) {                 // accepts {s,k,i} (setup link) or {sym,categories,sources} (baked file page)
+  if (!o || typeof o !== 'object') return null;
+  const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  const list = (a, n, m) => Array.isArray(a) ? a.map(x => str(x, m)).filter(Boolean).slice(0, n) : [];
+  const out = {sym: str(o.s !== undefined ? o.s : o.sym, 6) || '$', categories: list(o.k !== undefined ? o.k : o.categories, 80, 40),
+               sources: list(o.i !== undefined ? o.i : o.sources, 60, 60)};
+  return out.categories.length ? out : null;
+}
+function readConfig() {
+  let baked = null, linked = null, remembered = null;
+  try { baked = cleanCfg(JSON.parse(document.getElementById('pbconfig').textContent)); } catch (e) {}
+  try { const m = location.hash.match(/[#&]c=([A-Za-z0-9_-]+)/); if (m) linked = cleanCfg(JSON.parse(b64urlDecode(m[1]))); } catch (e) {}
+  try { remembered = cleanCfg(JSON.parse(localStorage.getItem('pb_cfg_v1') || 'null')); } catch (e) {}
+  if (linked) { try { localStorage.setItem('pb_cfg_v1', JSON.stringify(linked)); } catch (e) {} }
+  const pick = linked || remembered || baked;
+  return {cfg: pick, from: linked ? 'link' : remembered ? 'saved' : baked ? 'file' : 'none'};
+}
+const CFGR = readConfig();
+const CFG = Object.assign({sym:'$', categories:['Groceries','Transport','Fuel','Eating out','Shopping','Other'], sources:[]}, CFGR.cfg || {});
+const KEY = 'pb_phone_pending_v1', ITER = 600000, AAD = 'PersonalBudgetPhone1';
+let kind = 'expense', lastFile = null;
+const $ = id => document.getElementById(id);
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+function store(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
+function uid() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+}
+function todayStr() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function money(c) { return (c / 100).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function parseAmount(t) {            // "12.50", "1,200", or a sum like "20+15.5"
+  const parts = String(t).replace(/[,\s]/g, '').split('+');
+  let total = 0;
+  for (const p of parts) {
+    if (!/^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(p)) return null;
+    total += Math.round(parseFloat(p) * 100);
+  }
+  return total > 0 && total < 1e11 ? total : null;
+}
+function say(text, err) { const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; if (text) setTimeout(() => { if (m.textContent === text) m.textContent = ''; }, 3500); }
+
+function setKind(k) {
+  kind = k;
+  $('tExp').className = k === 'expense' ? 'on exp' : 'exp';
+  $('tInc').className = k === 'income' ? 'on inc' : 'inc';
+  $('catWrap').hidden = k !== 'expense';
+  $('srcWrap').hidden = k !== 'income';
+}
+function fillLists() {
+  const sel = $('cat'); sel.innerHTML = '';
+  const last = localStorage.getItem('pb_last_cat');
+  for (const c of CFG.categories) { const o = document.createElement('option'); o.value = o.textContent = c; sel.appendChild(o); }
+  if (last && CFG.categories.includes(last)) sel.value = last;
+  const dl = $('srcList'); dl.textContent = '';
+  for (const src of CFG.sources) { const o = document.createElement('option'); o.value = src; dl.appendChild(o); }
+  $('sym').textContent = CFG.sym; document.documentElement.style.setProperty('--symlen', String(CFG.sym.length));
+}
+
+function render() {
+  const a = load(), ul = $('list'); ul.innerHTML = '';
+  let e = 0, i = 0;
+  for (const x of a) {
+    if (x.kind === 'expense') e += x.cents; else i += x.cents;
+    const li = document.createElement('li');
+    const main = document.createElement('div'); main.className = 'main';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = x.kind === 'expense' ? x.category : (x.category || 'Income');
+    const s = document.createElement('div'); s.className = 's'; s.textContent = [x.date, x.description].filter(Boolean).join(' · ');
+    main.append(t, s);
+    const v = document.createElement('div'); v.className = 'v ' + (x.kind === 'expense' ? 'exp' : 'inc');
+    v.textContent = (x.kind === 'expense' ? '−' : '+') + CFG.sym + money(x.cents);
+    const d = document.createElement('button'); d.type = 'button'; d.textContent = '✕'; d.setAttribute('aria-label', 'Delete entry');
+    d.onclick = () => { if (confirm('Delete this entry?')) { store(load().filter(y => y.id !== x.id)); render(); } };
+    li.append(main, v, d); ul.appendChild(li);
+  }
+  if (!a.length) { const p = document.createElement('div'); p.className = 'empty'; p.textContent = 'Nothing yet – add your first entry above.'; ul.appendChild(p); }
+  $('count').textContent = a.length; $('tE').textContent = CFG.sym + money(e); $('tI').textContent = CFG.sym + money(i);
+  $('send').disabled = !a.length;
+}
+
+function save() {
+  const cents = parseAmount($('amt').value);
+  if (cents === null) { say('Enter an amount, like 12.50', true); $('amt').focus(); return; }
+  const date = $('date').value || todayStr();
+  const e = {id: uid(), kind, date, cents, description: $('note').value.trim().slice(0, 120)};
+  if (kind === 'expense') { e.category = $('cat').value || 'Other'; try { localStorage.setItem('pb_last_cat', e.category); } catch (x) {} }
+  else { e.category = $('src').value.trim().slice(0, 60) || 'Income'; }
+  const a = load(); a.unshift(e);
+  if (!store(a)) { say('Could not save on this phone (browser storage is blocked).', true); return; }
+  $('amt').value = ''; $('note').value = ''; $('date').value = todayStr(); if (kind === 'income') $('src').value = '';
+  say((kind === 'expense' ? 'Expense' : 'Income') + ' saved ✓'); render(); $('amt').focus();
+}
+
+/* ---------- export (optionally encrypted with a passcode) ---------- */
+function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+const canCrypto = () => !!(window.crypto && crypto.subtle && crypto.getRandomValues);
+async function buildExport(pass) {
+  const entries = load().map(x => ({id: x.id, kind: x.kind, date: x.date, cents: x.cents, category: x.category || '', description: x.description || ''}));
+  if (!pass) return JSON.stringify({app:'PersonalBudgetPhone', v:1, enc:false, entries});
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['encrypt']);
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData: enc.encode(AAD)}, key, enc.encode(JSON.stringify({entries})));
+  return JSON.stringify({app:'PersonalBudgetPhone', v:1, enc:true, iter:ITER, salt:b64(salt), iv:b64(iv), data:b64(new Uint8Array(ct))});
+}
+function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); }
+
+function openSend() {
+  $('pass').value = ''; $('passErr').textContent = ''; $('showPass').checked = false; $('pass').type = 'password';
+  const ok = canCrypto();
+  $('passWarn').hidden = ok; $('pass').hidden = !ok; document.querySelector('#ovPass .chk').hidden = !ok;
+  $('ovPass').classList.add('show'); if (ok) $('pass').focus();
+}
+async function makeFile() {
+  const ok = canCrypto(), pass = $('pass').value;
+  if (ok && pass.length < 4) { $('passErr').textContent = 'Use at least 4 characters.'; return; }
+  $('passGo').disabled = true; $('passGo').textContent = 'Working…';
+  try {
+    const text = await buildExport(ok ? pass : '');
+    const name = 'PBPhone-' + stamp() + '.txt';
+    lastFile = new File([text], name, {type:'text/plain'});
+    $('ovPass').classList.remove('show');
+    const n = load().length;
+    $('doneInfo').textContent = n + (n === 1 ? ' entry' : ' entries') + ' in ' + name + (ok ? ' (protected by your passcode).' : ' (NOT encrypted).');
+    $('doShare').hidden = !(navigator.canShare && navigator.canShare({files:[lastFile]}));
+    $('ovDone').classList.add('show');
+  } catch (e) { $('passErr').textContent = 'Could not create the file: ' + e; }
+  $('passGo').disabled = false; $('passGo').textContent = 'Create file';
+}
+function download() {
+  const url = URL.createObjectURL(lastFile), a = document.createElement('a');
+  a.href = url; a.download = lastFile.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function share() { try { await navigator.share({files:[lastFile], title:'Budget entries'}); } catch (e) { if (e && e.name !== 'AbortError') say('Sharing failed – use "Save to this phone".', true); } }
+
+function openSettings() {
+  $('setLink').value = ''; $('setErr').textContent = ''; $('setSym').value = CFG.sym;
+  $('setCats').value = CFG.categories.join('\n'); $('setSrc').value = CFG.sources.join('\n');
+  $('ovSet').classList.add('show');
+}
+function saveSettings() {
+  let next = null;
+  const link = $('setLink').value.trim();
+  if (link) {
+    try { const m = link.match(/[#&]c=([A-Za-z0-9_-]+)/); next = m ? cleanCfg(JSON.parse(b64urlDecode(m[1]))) : null; } catch (e) { next = null; }
+    if (!next) { $('setErr').textContent = 'That link has no categories in it. Copy the full setup link from the PC app.'; return; }
+  } else {
+    next = cleanCfg({sym: $('setSym').value, categories: $('setCats').value.split('\n'), sources: $('setSrc').value.split('\n')});
+    if (!next) { $('setErr').textContent = 'Add at least one expense category.'; return; }
+  }
+  try { localStorage.setItem('pb_cfg_v1', JSON.stringify(next)); } catch (e) { $('setErr').textContent = 'Could not save on this phone.'; return; }
+  CFG.sym = next.sym; CFG.categories = next.categories; CFG.sources = next.sources;
+  fillLists(); render(); $('ovSet').classList.remove('show'); $('offlineState').textContent = '';
+  say('Categories saved ✓');
+}
+
+function setupPwa() {
+  const standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (CFGR.from === 'none' && location.protocol !== 'file:') { $('offlineState').textContent = 'Using generic categories – open the setup link from the PC app to load yours.'; }
+  if (secure && !standalone && !localStorage.getItem('pb_tip_x')) {
+    $('tipText').textContent = ios
+      ? 'To use this without internet: tap the Share button, then “Add to Home Screen”, and open it from there. Do this before entering anything.'
+      : 'To use this without internet: open the browser menu (⋮) and choose “Install app” or “Add to Home screen”.';
+    $('tip').hidden = false;
+    $('tipX').onclick = () => { $('tip').hidden = true; try { localStorage.setItem('pb_tip_x', '1'); } catch (e) {} };
+  }
+  if ('serviceWorker' in navigator && secure) {
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+      $('offlineState').textContent = 'Ready for offline use ✓  (v' + PAGE_VERSION + ')';
+    }).catch(() => {});
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  setupPwa(); fillLists(); $('date').value = todayStr(); setKind('expense'); render();
+  $('tExp').onclick = () => setKind('expense'); $('tInc').onclick = () => setKind('income');
+  $('save').onclick = save;
+  $('amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  $('send').onclick = openSend; $('passCancel').onclick = () => $('ovPass').classList.remove('show');
+  $('passGo').onclick = makeFile; $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') makeFile(); });
+  $('showPass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
+  $('gear').onclick = openSettings; $('setCancel').onclick = () => $('ovSet').classList.remove('show'); $('setSave').onclick = saveSettings;
+  $('doDownload').onclick = download; $('doShare').onclick = share;
+  $('doClose').onclick = () => $('ovDone').classList.remove('show');
+  $('doClear').onclick = () => { if (confirm('Clear all entries from this phone? Only do this after the file reached your PC.')) { store([]); render(); $('ovDone').classList.remove('show'); say('Cleared.'); } };
+});
+</script>
+</body>
+</html>
